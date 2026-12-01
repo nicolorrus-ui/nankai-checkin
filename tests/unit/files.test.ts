@@ -29,8 +29,10 @@ describe('文件与链接', () => {
     expect(exportRows(data, 'activity')[0]).toContain('操作者');
   });
   it('子路径查询链接丢弃原查询与 hash，拒绝本地地址', () => {
-    expect(publicQueryUrl('https://user.github.io/repo/?person=demo#/admin')).toBe('https://user.github.io/repo/#/query');
-    expect(publicQueryUrl('https://user.github.io/repo')).toBe('https://user.github.io/repo/#/query');
+    expect(publicQueryUrl('https://user.github.io/repo/?person=demo#/admin')).toBe('https://user.github.io/repo/query.html');
+    expect(publicQueryUrl('https://user.github.io/repo')).toBe('https://user.github.io/repo/query.html');
+    expect(publicQueryUrl('https://user.github.io/repo/index.html#/admin')).toBe('https://user.github.io/repo/query.html');
+    expect(publicQueryUrl('https://user.github.io/repo/query.html#/admin')).toBe('https://user.github.io/repo/query.html');
     expect(publicQueryUrl('http://localhost:5173')).toBe('');
     expect(publicQueryUrl('https://192.168.1.2/')).toBe('');
   });

@@ -10,7 +10,7 @@
 | TypeScript 数据类型、座位统计、导入预览、导出格式 | 复用，服务端也执行所有输入校验 |
 | Repository 接口 | 保留 `getSnapshot`、`lookup`、`execute` 和 `subscribe`，由 HTTP/WebSocket 适配器实现 |
 | IndexedDB 适配器和本地演示实验 | 保留在演示构建。正式构建从服务器获取权威数据 |
-| QR 生成与 Hash 路由 | 复用。将二维码指向正式 HTTPS 站点的查询路由 |
+| QR 生成、独立查询页与 Hash 路由 | 复用。将二维码指向正式 HTTPS 站点的独立查询页 |
 
 ## HTTP 与角色
 

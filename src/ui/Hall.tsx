@@ -23,11 +23,8 @@ export const Hall = memo(function Hall({ tables, layout, occupied, selected, onS
       const className = 'round-table ' + state + (selected === table.id ? ' selected' : '');
       const style = { left: table.x + '%', top: table.y + '%' };
       const contents = <>
-        {!compact && Array.from({ length: table.capacity }, (_, index) => {
-          const angle = (index / table.capacity) * 2 * Math.PI - Math.PI / 2;
-          return <span key={index} className={'chair ' + (index < used ? 'occupied' : '')}
-            style={{ left: 50 + Math.cos(angle) * 46 + '%', top: 50 + Math.sin(angle) * 46 + '%' }} aria-hidden="true" />;
-        })}
+        {!compact && <span className="table-ring" aria-hidden="true"
+          style={{ '--occupancy': (used / table.capacity) * 100 + '%' } as CSSProperties} />}
         <span className="table-center"><strong>{table.label}</strong>
           {!compact && <><span>{used}/{table.capacity}</span><small>{free ? '余 ' + free + ' 席' : '满员'}</small></>}
         </span>

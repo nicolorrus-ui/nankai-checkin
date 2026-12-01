@@ -1,15 +1,14 @@
 import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { repository } from './data/indexedDb';
+import { QUERY_FILE } from './data/queryUrl';
 import { EVENT } from './domain/model';
 import { Symbol } from './ui/shared';
 import Staff from './ui/Staff';
 import './style.css';
 
 const Admin = lazy(() => import('./ui/admin/Admin'));
-const Query = lazy(() => import('./ui/Query'));
 const Lab = lazy(() => import('./ui/Lab'));
-const pages = [['staff', '签到选桌'], ['query', '桌号查询'], ['admin', '管理后台']] as const;
 
 function route() {
   const [path, search] = location.hash.replace(/^#\/?/, '').split('?');
@@ -17,32 +16,44 @@ function route() {
   return { path: ['staff', 'query', 'admin', 'lab'].includes(path) ? path : 'staff', tablet: /^[ABC]$/.test(tablet) ? tablet : '' };
 }
 
+const queryHref = './' + QUERY_FILE;
+
 function App() {
   const [current, setCurrent] = useState(route);
   useEffect(() => {
-    const change = () => { setCurrent(route()); window.scrollTo(0, 0); };
+    const change = () => {
+      const next = route();
+      if (next.path === 'query') { location.replace(queryHref); return; }
+      setCurrent(next);
+      window.scrollTo(0, 0);
+    };
     window.addEventListener('hashchange', change);
     return () => window.removeEventListener('hashchange', change);
   }, []);
   return <>
-    <header className={'topbar' + (current.path === 'query' ? ' query-topbar' : '')}>
+    <header className="topbar">
       <div className="topbar-inner">
-        <a className="brand" href={current.path === 'query' ? '#/query' : '#/staff'}>
+        <a className="brand" href="#/staff">
           <span className="seal"><Symbol type="seal" size={25} /></span><span>{EVENT}</span>
         </a>
-        {current.path !== 'query' && <nav aria-label="主导航">
-          {pages.map(([path, label]) => <a key={path} href={'#/' + path}
-            aria-current={current.path === path ? 'page' : undefined}>{label}</a>)}
-        </nav>}
+        <nav aria-label="主导航">
+          <a href="#/staff" aria-current={current.path === 'staff' ? 'page' : undefined}>签到选桌</a>
+          <a href={queryHref}>桌号查询</a>
+          <a href="#/admin" aria-current={current.path === 'admin' ? 'page' : undefined}>管理后台</a>
+        </nav>
       </div>
     </header>
     <Suspense fallback={<p className="page" role="status">正在加载页面…</p>}>
       {current.path === 'staff' && <Staff key={current.tablet} repo={repository} tablet={current.tablet} />}
       {current.path === 'admin' && <Admin repo={repository} />}
-      {current.path === 'query' && <Query repo={repository} />}
       {current.path === 'lab' && <Lab />}
     </Suspense>
   </>;
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+// Preserve the original address for already printed query QR codes.
+if (route().path === 'query') {
+  location.replace(queryHref);
+} else {
+  createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+}

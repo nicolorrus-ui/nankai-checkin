@@ -204,7 +204,8 @@ test('子路径直接访问与刷新，二维码 PNG 链接包含 Pages 子路�
   page.on('request', req => urls.push(req.url()));
   for (const [route, heading] of [['staff?tablet=B', '签到选桌系统'], ['query', '桌号查询'], ['admin', '管理后台']]) {
     await page.goto('about:blank');
-    expect((await at(page, route))?.status()).toBe(200);
+    const response = route === 'query' ? await page.goto('./query.html') : await at(page, route);
+    expect(response?.status()).toBe(200);
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     expect((await page.reload())?.status()).toBe(200);
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
@@ -215,7 +216,7 @@ test('子路径直接访问与刷新，二维码 PNG 链接包含 Pages 子路�
   await page.getByLabel('部署首页地址').fill('https://example.github.io/nankai-2026/');
   await button(page, '生成二维码').click();
   await expect(page.getByRole('img', { name: '桌号查询二维码' })).toHaveAttribute('src', /^data:image\/png;base64,/);
-  await expect(page.getByRole('link', { name: 'https://example.github.io/nankai-2026/#/query' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'https://example.github.io/nankai-2026/query.html' })).toBeVisible();
   const [qr] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: '下载二维码 PNG' }).click()]);
   expect(qr.suggestedFilename()).toBe('nankai-table-lookup.png');
   expect(await qr.failure()).toBeNull();
@@ -223,7 +224,7 @@ test('子路径直接访问与刷新，二维码 PNG 链接包含 Pages 子路�
 
 test('手机查询区分未签到、无匹配、重名和已签到桌位', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await at(page, 'query');
+  await page.goto('./query.html');
   const name = page.getByRole('textbox', { name: '姓名', exact: true });
   await name.fill('姓名不存在');
   await button(page, '查询').click();
@@ -283,4 +284,66 @@ test('多个标签真实并发争抢有限席位，同一人员只能提交一�
   expect(records.filter(record => record.tableId === 'table-1')).toHaveLength(3);
   expect(records.filter(record => record.personId === 'DEMO-001')).toHaveLength(1);
   expect(records).toHaveLength(records.some(record => record.tableId === 'table-2') ? 4 : 3);
+});
+
+
+test('独立桌号查询页兼容旧二维码且没有管理或签到导航', async ({ page }) => {
+  await at(page, 'staff');
+  await register(page, '01', 'DEMO-002');
+  await page.getByRole('link', { name: '桌号查询', exact: true }).click();
+  await expect(page).toHaveURL(/\/nankai-demo\/query\.html$/);
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+  await expect(page.getByRole('link')).toHaveCount(0);
+  await page.getByRole('textbox', { name: '姓名', exact: true }).fill('王若宁');
+  await button(page, '查询').click();
+  await expect(page.getByText('01 号桌', { exact: true })).toBeVisible();
+
+  await page.evaluate(() => { location.hash = '/admin'; });
+  await expect(page.getByRole('heading', { name: '桌号查询' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '管理后台' })).toHaveCount(0);
+  await at(page, 'query');
+  await expect(page).toHaveURL(/\/query\.html$/);
+  await expect(page.getByRole('heading', { name: '桌号查询' })).toBeVisible();
+});
+
+test('后台直接分桌签到和换桌，桌外环同步实际占用', async ({ page, context }) => {
+  await at(page, 'admin');
+  await button(page, '导出、备份与日志').click();
+  await button(page, '初始化演示数据').click();
+  await twice(page);
+
+  const staff = await context.newPage();
+  await at(staff, 'staff?tablet=A');
+  const ring = (table: string) => staff.getByTestId('table-' + table).locator('.table-ring');
+  await expect(ring('01')).toHaveAttribute('style', /--occupancy: 90%/);
+  await expect(ring('04')).toHaveAttribute('style', /--occupancy: 0%/);
+  await expect(staff.locator('.chair')).toHaveCount(0);
+
+  await button(page, '人员名单').click();
+  await page.getByLabel('搜索名单').fill('DEMO-199');
+  await button(page, '分桌签到').click();
+  await expect(dialog(page).getByRole('option', { name: /02 号桌.*满员/ })).toBeDisabled();
+  await dialog(page).getByLabel('目标桌号').selectOption('table-1');
+  await button(page, '确认分桌签到').click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(ring('01')).toHaveAttribute('style', /--occupancy: 100%/);
+  const original = (await readRecords(staff)).find(record => record.personId === 'DEMO-199');
+  expect(original).toMatchObject({ tableId: 'table-1', checkedInAt: expect.any(String) });
+  await expect(page.getByRole('row', { name: /DEMO-199/ })).toContainText('01 号桌');
+
+  await button(page, '换桌').click();
+  await dialog(page).getByLabel('目标桌号').selectOption('table-4');
+  await button(page, '确认换桌').click();
+  await expect(ring('01')).toHaveAttribute('style', /--occupancy: 90%/);
+  await expect(ring('04')).toHaveAttribute('style', /--occupancy: 10%/);
+  expect((await readRecords(staff)).find(record => record.personId === 'DEMO-199')).toEqual({ ...original, tableId: 'table-4' });
+
+  await button(page, '签到记录').click();
+  await page.getByLabel('签到状态').selectOption('pending');
+  await page.getByLabel('搜索人员').fill('DEMO-200');
+  await button(page, '分桌签到').click();
+  await dialog(page).getByLabel('目标桌号').selectOption('table-4');
+  await button(page, '确认分桌签到').click();
+  await expect(ring('04')).toHaveAttribute('style', /--occupancy: 20%/);
+  await expect(page.getByRole('row', { name: /DEMO-200/ })).toHaveCount(0);
 });

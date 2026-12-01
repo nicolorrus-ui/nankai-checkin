@@ -1,3 +1,5 @@
+export const QUERY_FILE = 'query.html';
+
 export function publicQueryUrl(input: string) {
   try {
     const url = new URL(input);
@@ -5,9 +7,9 @@ export function publicQueryUrl(input: string) {
       !url.hostname.includes('.') || url.hostname.startsWith('[') || /^[\d.]+$/.test(url.hostname) ||
       /\.(local|localhost|test|invalid|internal)$/.test(url.hostname)) return '';
     url.search = '';
-    url.hash = '/query';
-    if (!url.pathname.endsWith('/') && !/\/index\.html?$/i.test(url.pathname)) url.pathname += '/';
-    return url.href;
+    url.hash = '';
+    if (!url.pathname.endsWith('/') && !/\/(?:index|query)\.html?$/i.test(url.pathname)) url.pathname += '/';
+    return new URL(QUERY_FILE, url).href;
   } catch {
     return '';
   }

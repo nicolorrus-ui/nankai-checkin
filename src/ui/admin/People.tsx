@@ -3,9 +3,11 @@ import type { FormEvent } from 'react';
 import { downloadRows, readRoster, rosterHeaders } from '../../data/files';
 import type { ImportPreview } from '../../data/files';
 import type { Operation } from '../../data/repository';
-import { optionalInfo, searchPeople } from '../../domain/model';
+import { optionalInfo, searchPeople, tableTitle } from '../../domain/model';
 import type { Person, Snapshot } from '../../domain/model';
 import { Confirm, Dialog, errorMessage, Notice } from '../shared';
+import SeatAssignment from './SeatAssignment';
+import type { Assignment } from './SeatAssignment';
 
 export type Commit = (operation: Operation, message: string) => Promise<boolean>;
 const empty = { id: '', name: '', year: '', department: '', note: '' };
@@ -18,8 +20,10 @@ export default function People({ data, commit, busy }: { data: Snapshot; commit:
   const [loading, setLoading] = useState(false);
   const [draft, setDraft] = useState<{ person: Person; create: boolean }>();
   const [remove, setRemove] = useState<Person>();
+  const [assignment, setAssignment] = useState<Assignment>();
   const matches = query.trim() ? searchPeople(data.people, query) : data.people;
-  const registered = new Set(data.checkins.map(record => record.personId));
+  const records = new Map(data.checkins.map(record => [record.personId, record]));
+  const tables = new Map(data.tables.map(table => [table.id, table]));
   const existing = new Set(data.people.map(person => person.id));
 
   async function openFile(file: File) {
@@ -66,13 +70,20 @@ export default function People({ data, commit, busy }: { data: Snapshot; commit:
     <label className="field inline-field">搜索名单<input placeholder="姓名、人员 ID 或院系" value={query} onChange={event => setQuery(event.target.value)} /></label>
     <p className="muted result-count">显示 {matches.length} / {data.people.length} 人</p>
     <div className="table-scroll"><table><thead><tr><th>姓名 / 人员信息</th><th>备注</th><th>状态</th><th>操作</th></tr></thead>
-      <tbody>{matches.map(person => <tr key={person.id}>
-        <td><strong>{person.name}</strong><small>{optionalInfo(person)}</small></td><td>{person.note || '—'}</td>
-        <td>{registered.has(person.id) ? '已签到' : '未签到'}</td><td><div className="row-actions">
-          <button className="text-button" onClick={() => setDraft({ person, create: false })} aria-label={'编辑 ' + person.id}>编辑</button>
-          <button className="text-button destructive" onClick={() => setRemove(person)} aria-label={'删除 ' + person.id}>删除</button></div></td>
-      </tr>)}</tbody>
+      <tbody>{matches.map(person => {
+        const record = records.get(person.id);
+        return <tr key={person.id}>
+          <td><strong>{person.name}</strong><small>{optionalInfo(person)}</small></td><td>{person.note || '—'}</td>
+          <td>{record ? <>已签到<small>{tableTitle(tables.get(record.tableId)?.label ?? record.tableId)}</small></> : '未签到'}</td>
+          <td><div className="row-actions">
+            <button className="text-button" onClick={() => setAssignment({ person, record })}>{record ? '换桌' : '分桌签到'}</button>
+            <button className="text-button" onClick={() => setDraft({ person, create: false })} aria-label={'编辑 ' + person.id}>编辑</button>
+            <button className="text-button destructive" onClick={() => setRemove(person)} aria-label={'删除 ' + person.id}>删除</button>
+          </div></td>
+        </tr>;
+      })}</tbody>
     </table>{!matches.length && <p className="empty-state">没有匹配的人员。</p>}</div>
+    {assignment && <SeatAssignment assignment={assignment} data={data} commit={commit} busy={busy} onClose={() => setAssignment(undefined)} />}
     {draft && <Dialog title={draft.create ? '新增人员' : '编辑人员资料'} onClose={() => setDraft(undefined)} busy={busy}>
       <form onSubmit={save}>
         {fields.map(([key, label, max]) => <label className="field" key={key}>{label}

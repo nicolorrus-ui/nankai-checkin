@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { EVENT } from '../../domain/model';
-import { publicQueryUrl } from '../../data/queryUrl';
+import { publicQueryUrl, QUERY_FILE } from '../../data/queryUrl';
 import { Notice, Symbol } from '../shared';
 
 export default function Qr() {
@@ -30,8 +30,8 @@ export default function Qr() {
       setError(''); setUrl(next); setEditing(false);
     }}><label className="field">部署首页地址<input placeholder="https://你的账号.github.io/仓库名/" value={input} onChange={event => setInput(event.target.value)} required /></label>
       <button className="button" type="submit">生成二维码</button>{url && <button type="button" className="button secondary" onClick={() => { setEditing(false); setError(''); }}>取消</button>}
-    </form> : <div className="toolbar"><button className="button secondary" onClick={() => { setInput(url.split('#')[0]); setEditing(true); }}>修改部署地址</button>
-      <a className="button secondary" href="#/query" target="_blank" rel="noopener">打开本机查询页</a></div>}
+    </form> : <div className="toolbar"><button className="button secondary" onClick={() => { setInput(new URL('.', url).href); setEditing(true); }}>修改部署地址</button>
+      <a className="button secondary" href={'./' + QUERY_FILE} target="_blank" rel="noopener">打开本机查询页</a></div>}
     {error && <Notice kind="error">{error}</Notice>}
     {ready && <>
       <div className="qr-print-target">

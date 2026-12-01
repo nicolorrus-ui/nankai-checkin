@@ -23,7 +23,7 @@ test('独立浏览器存储不会泄露另一台设备的签到记录', async ({
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
     const query = await mobile.newPage();
-    await query.goto(new URL('#/query', page.url()).href);
+    await query.goto(new URL('query.html', page.url()).href);
     await query.getByRole('textbox', { name: '姓名', exact: true }).fill('王若宁');
     await query.getByRole('button', { name: '查询', exact: true }).click();
     await expect(query.getByRole('status')).toContainText('您尚未完成签到登记');

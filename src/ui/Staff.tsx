@@ -110,7 +110,7 @@ export default function Staff({ repo, tablet }: { repo: Repository; tablet: stri
         <header className="hall-heading"><div className="hall-title"><HallHeading /></div><Legend /></header>
         {data.tables.length ? <Hall tables={data.tables} layout={data.layout} occupied={values.occupied} selected={selected} onSelect={pick} /> :
           <p className="empty-state">当前没有桌位。请在管理后台添加圆桌或初始化演示数据。</p>}
-        <footer className="hall-footer"><span><Symbol type="seat" size={15} />外围座位仅用于展示占用情况</span><span>{data.tables.length} 张圆桌</span></footer>
+        <footer className="hall-footer"><span><Symbol type="seat" size={15} />圆桌外圈显示已占用的席位比例</span><span>{data.tables.length} 张圆桌</span></footer>
       </section>
       <section className="demo-bar" aria-label="演示入口">
         <div><strong>平板演示</strong><span>在同一浏览器打开多个标签页体验联动。</span></div>
